@@ -9,11 +9,24 @@ export interface ModelSpecifications {
   readonly targetPlatform?: string
 }
 
+export interface ModelRotation {
+  readonly x: number
+  readonly y: number
+  readonly z: number
+}
+
+export interface ModelConfig {
+  rotation?: ModelRotation
+  name?: string
+  description?: string
+  specifications?: ModelSpecifications
+}
+
 export interface Project {
   readonly id: string
   readonly title: string
   readonly modelUrl: string
   readonly description?: string
-  readonly zRotation?: number
+  readonly rotation?: ModelRotation
   readonly specifications?: ModelSpecifications
 }

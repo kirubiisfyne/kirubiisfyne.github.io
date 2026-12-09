@@ -59,7 +59,7 @@ glb/axes/my axe.config.json
 
 ```json
 {
-  "zRotation": 0,
+  "rotation": { "x": 15, "y": 30, "z": 0 },
   "name": "My Axe",
   "description": "Modeled in Maya, textured in Substance 3D Painter.",
   "specifications": {
@@ -68,7 +68,7 @@ glb/axes/my axe.config.json
 }
 ```
 
-- `zRotation`: finite angle in **degrees**, default `0`. Rotates the centered model around its Z axis before turntable/manual inspection, without translating it. Positive angles roll counterclockwise from the initial camera view; negative angles roll clockwise. For example, `45` gives a clear diagonal tilt. The configured roll remains in previews, across modes/navigation, and after inspection returns.
+- `rotation` sets the base pose used by previews, turntable motion, and manual inspection. The viewer applies X (pitch), then Y (yaw), then Z (roll) about the centered model. Use finite angles in **degrees**. Omitted axes default to `0`. Legacy `xRotation` and `zRotation` fields still work when `rotation` is omitted.
 - `name`: display name, also used by the viewer's accessible label. Missing/blank names fall back to the filename, with parent context for duplicate filenames.
 - `description`: plain text, never HTML. Missing/blank descriptions omit descriptive text.
 - `specifications`: optional object supporting `triangleCount`, `vertexCount`, `materialCount` (nonnegative safe integers), and `textureResolution`, `uvMapping`, `software`, `materialWorkflow`, `targetPlatform` (trimmed plain text). Unknown/blank values stay hidden. Specs share the title/caption settlement curtain; no extra asset fetches are needed.

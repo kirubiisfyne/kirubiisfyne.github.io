@@ -1,5 +1,5 @@
 {
-  "zRotation": -30,
+  "rotation": { "x": 0, "y": 0, "z": -30 },
   "name": "Fantasy Paladin Hammer",
   "description": "Low-poly fantasy paladin hammer modeled in Maya and textured in Substance 3D Painter.",
   "specifications": {

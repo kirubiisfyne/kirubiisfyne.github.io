@@ -3,7 +3,9 @@ import { join, resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import type { ModelSpecifications } from './src/types/project.ts';
+import type { ModelConfig, ModelRotation } from './src/types/project.ts';
+
+const modelConfigKeys = new Set(['rotation', 'xRotation', 'zRotation', 'name', 'description', 'specifications']);
 
 function discoverModelPaths(root: string): string[] {
   let rootInfo;
@@ -33,8 +35,37 @@ function discoverModelPaths(root: string): string[] {
   return paths.sort();
 }
 
+function readRotationAngle(angle: unknown, field: string): number {
+  if (typeof angle !== 'number' || !Number.isFinite(angle)) {
+    throw new Error(`"${field}" must be a finite number in degrees.`);
+  }
+  return angle;
+}
+
+function parseModelRotation(config: Record<string, unknown>): ModelRotation | undefined {
+  const { rotation, xRotation, zRotation } = config;
+  if (rotation === undefined) {
+    if (xRotation === undefined && zRotation === undefined) return;
+    return {
+      x: xRotation === undefined ? 0 : readRotationAngle(xRotation, 'xRotation'),
+      y: 0,
+      z: zRotation === undefined ? 0 : readRotationAngle(zRotation, 'zRotation'),
+    };
+  }
+
+  if (!rotation || typeof rotation !== 'object' || Array.isArray(rotation)) {
+    throw new Error('"rotation" must be an object with x, y, and z angles.');
+  }
+  const angles = { x: 0, y: 0, z: 0 };
+  for (const [axis, angle] of Object.entries(rotation)) {
+    if (axis !== 'x' && axis !== 'y' && axis !== 'z') throw new Error(`Unknown rotation axis "${axis}".`);
+    angles[axis] = readRotationAngle(angle, `rotation.${axis}`);
+  }
+  return angles;
+}
+
 export function discoverModelConfigs(root: string, paths: readonly string[]) {
-  const configs: Record<string, { zRotation?: number; name?: string; description?: string; specifications?: ModelSpecifications }> = {};
+  const configs: Record<string, ModelConfig> = {};
   for (const path of paths) {
     const sidecar = join(root, path.replace(/\.glb$/, '.config.json'));
     let text: string;
@@ -51,18 +82,14 @@ export function discoverModelConfigs(root: string, paths: readonly string[]) {
         throw new Error('Expected a JSON object.');
       }
       const config = value as Record<string, unknown>;
-      const parsed: { zRotation?: number; name?: string; description?: string; specifications?: ModelSpecifications } = {};
+      const parsed: ModelConfig = {};
       for (const key of Object.keys(config)) {
-        if (key !== 'zRotation' && key !== 'name' && key !== 'description' && key !== 'specifications') {
+        if (!modelConfigKeys.has(key)) {
           throw new Error(`Unknown field "${key}".`);
         }
       }
-      if (config.zRotation !== undefined) {
-        if (typeof config.zRotation !== 'number' || !Number.isFinite(config.zRotation)) {
-          throw new Error('"zRotation" must be a finite number in degrees.');
-        }
-        parsed.zRotation = config.zRotation;
-      }
+      const rotation = parseModelRotation(config);
+      if (rotation) parsed.rotation = rotation;
       for (const key of ['name', 'description'] as const) {
         if (config[key] === undefined) continue;
         if (typeof config[key] !== 'string') throw new Error(`"${key}" must be a string.`);

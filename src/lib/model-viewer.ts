@@ -9,6 +9,7 @@ import {
   Light,
   LoadingManager,
   Material,
+  MathUtils,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -31,7 +32,7 @@ import {
 import type { GLTF, GLTFParser } from 'three/addons/loaders/GLTFLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js'
-import type { Project } from '../types/project'
+import type { ModelRotation, Project } from '../types/project'
 
 export type DisplayMode = 'clay' | 'rendered' | 'wireframe'
 
@@ -388,7 +389,7 @@ function createLoadResources(): LoadResources {
 type LoadContext = {
   requestId: number
   modelId: string
-  zRotation: number
+  authoredRotation: ModelRotation
   abort: AbortController
   manager: LoadingManager
   resources: LoadResources
@@ -413,7 +414,7 @@ const contextOwners = new WeakMap<HTMLCanvasElement, WebGLRenderer>()
 
 export function createModelViewer(
   canvas: HTMLCanvasElement,
-  projects: readonly Pick<Project, 'id' | 'modelUrl' | 'zRotation'>[],
+  projects: readonly Pick<Project, 'id' | 'modelUrl' | 'rotation'>[],
   callbacks: ViewerCallbacks,
   acceptance?: ViewerAcceptanceHooks,
   options?: ViewerOptions
@@ -1410,8 +1411,9 @@ export function createModelViewer(
       const normalization = new Group()
       const centering = new Group()
       normalization.scale.setScalar(1 / sphere.radius)
-      // Authored roll belongs inside inspection so turntable/return preserve it.
-      normalization.rotation.z = (load.zRotation * Math.PI) / 180
+      const { x, y, z } = load.authoredRotation
+      // Apply the authored X, Y, then Z angles inside the inspection transform.
+      normalization.rotation.set(MathUtils.degToRad(x), MathUtils.degToRad(y), MathUtils.degToRad(z), 'ZYX')
       centering.position.copy(sphere.center).negate()
       centering.add(result.scene)
       normalization.add(centering)
@@ -1462,7 +1464,7 @@ export function createModelViewer(
     const load: LoadContext = {
       requestId: 0,
       modelId: project.id,
-      zRotation: project.zRotation ?? 0,
+      authoredRotation: project.rotation ?? { x: 0, y: 0, z: 0 },
       abort: new AbortController(),
       manager,
       resources: createLoadResources(),

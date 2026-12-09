@@ -221,18 +221,29 @@ test('art loads on approach and specifications settle with the selected model', 
   await expect(art.locator('.carousel-position')).toContainText('Fantasy Paladin Hammer')
 })
 
-test('model configs validate optional specifications without modifying owner assets', () => {
+test('model configs validate optional rotation vectors and specifications', () => {
   const root = mkdtempSync(resolve(tmpdir(), 'portfolio-config-'))
   const sidecar = resolve(root, 'sample.config.json')
   try {
     writeFileSync(
       sidecar,
-      JSON.stringify({ specifications: { triangleCount: 128, software: ' Maya ', uvMapping: ' ' } })
+      JSON.stringify({
+        rotation: { x: -22.5, y: 30, z: 15 },
+        specifications: { triangleCount: 128, software: ' Maya ', uvMapping: ' ' },
+      })
     )
-    expect(discoverModelConfigs(root, ['sample.glb'])['sample.glb'].specifications).toEqual({
-      triangleCount: 128,
-      software: 'Maya',
+    expect(discoverModelConfigs(root, ['sample.glb'])['sample.glb']).toEqual({
+      rotation: { x: -22.5, y: 30, z: 15 },
+      specifications: { triangleCount: 128, software: 'Maya' },
     })
+    writeFileSync(sidecar, '{"xRotation": -22.5, "zRotation": 15}')
+    expect(discoverModelConfigs(root, ['sample.glb'])['sample.glb'].rotation).toEqual({ x: -22.5, y: 0, z: 15 })
+    writeFileSync(sidecar, '{"rotation": {"y": 30}, "zRotation": 15}')
+    expect(discoverModelConfigs(root, ['sample.glb'])['sample.glb'].rotation).toEqual({ x: 0, y: 30, z: 0 })
+    for (const rotation of ['null', '[0, 30, 0]', '{"w": 1}', '{"x": "15"}', '{"y": 1e309}', '{"z": null}']) {
+      writeFileSync(sidecar, `{"rotation": ${rotation}}`)
+      expect(() => discoverModelConfigs(root, ['sample.glb'])).toThrow(sidecar)
+    }
     for (const specifications of [
       [],
       null,
@@ -246,7 +257,7 @@ test('model configs validate optional specifications without modifying owner ass
       expect(() => discoverModelConfigs(root, ['sample.glb'])).toThrow(sidecar)
     }
     writeFileSync(sidecar, '{}')
-    expect(discoverModelConfigs(root, ['sample.glb'])['sample.glb'].specifications).toBeUndefined()
+    expect(discoverModelConfigs(root, ['sample.glb'])['sample.glb']).toEqual({})
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

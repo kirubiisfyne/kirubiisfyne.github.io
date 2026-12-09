@@ -17,6 +17,32 @@ test('single catalog has one presentation and disabled navigation', async ({ pag
   await expect.poll(async () => page.evaluate(() => (window.__ACCEPTANCE__!.presentationDraws as unknown as Draw[]).at(-1)?.participants.map(p => p.modelId))).toEqual(['fixture-a']);
 });
 
+test('the configured Y angle changes the rendered model pose', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/tests/acceptance/index.html?catalog=empty');
+  const canvas = page.locator('.model-canvas');
+
+  async function capturePose(y: number) {
+    await page.evaluate((y) => {
+      window.__ACCEPTANCE__!.setCatalog([{
+        id: 'fixture-a',
+        title: 'Fixture Model Alpha',
+        modelUrl: '/tests/support/fixtures/a.glb',
+        rotation: { x: 0, y, z: 0 },
+      }]);
+    }, y);
+    await expect(page.locator('.viewer-stage')).toHaveAttribute('data-state', 'ready');
+    const image = await canvas.screenshot();
+    await page.evaluate(() => window.__ACCEPTANCE__!.setCatalog([]));
+    await expect(canvas).toHaveCount(0);
+    return image;
+  }
+
+  const baseline = await capturePose(0);
+  expect((await capturePose(90)).equals(baseline)).toBe(false);
+  expect((await capturePose(0)).equals(baseline)).toBe(true);
+});
+
 for (const direction of ['Next', 'Previous'] as const) {
   test(`two entries ${direction} use separate repeated occurrences`, async ({ page }) => {
     const requests: string[] = [];

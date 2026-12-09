@@ -19,7 +19,7 @@ export const projects: readonly Project[] = __MODEL_PATHS__.map((path) => {
     title: config?.name ?? title,
     modelUrl,
     ...(config?.description ? { description: config.description } : {}),
-    zRotation: config?.zRotation ?? 0,
+    ...(config?.rotation ? { rotation: config.rotation } : {}),
     ...(config?.specifications ? { specifications: config.specifications } : {}),
   }
 })

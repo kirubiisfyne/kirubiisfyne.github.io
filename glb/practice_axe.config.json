@@ -1,5 +1,5 @@
 {
-  "zRotation": 0,
+  "rotation": { "x": 0, "y": 0, "z": 0 },
   "name": "Barbarian War Axe",
   "description": "Low-poly barbarian war axe modeled in Maya and textured in Substance 3D Painter.",
   "specifications": {
