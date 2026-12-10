@@ -1,0 +1,14 @@
+{
+  "rotation": { "x": 65, "y": 0, "z": 25 },
+  "name": "Retro NES-style Controller",
+  "description": "A retro game controller inspired by the knock-off consoles of my childhood. The model combines a rounded body, directional pad, buttons, and a curved cable with aged plastic textures and printed markings.",
+  "specifications": {
+    "triangleCount": 1372,
+    "vertexCount": 1264,
+    "textureResolution": "2048 × 2048 (3 maps)",
+    "materialCount": 1,
+    "uvMapping": "UV0 present",
+    "software": "Blender (inferred), Substance 3D Painter",
+    "materialWorkflow": "PBR metallic-roughness"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "rotation": { "x": 0, "y": -90, "z": 0 },
+  "name": "Retro DVD Player",
+  "description": "A low-poly DVD player with a slim rectangular chassis and weathered surface textures. Designed as a retro home entertainment prop, it uses texture detail to keep the geometry lightweight.",
+  "specifications": {
+    "triangleCount": 104,
+    "vertexCount": 122,
+    "textureResolution": "2048 × 2048 (3 maps)",
+    "materialCount": 1,
+    "uvMapping": "UV0 present",
+    "software": "Maya (inferred), Substance 3D Painter",
+    "materialWorkflow": "PBR metallic-roughness"
+  }
+}

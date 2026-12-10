@@ -199,8 +199,8 @@ test('offscreen TV assets wait until stage approaches viewport', async ({ page }
 test('art loads on approach and specifications settle with the selected model', async ({ page }) => {
   const requests: string[] = []
   page.on('request', (request) => {
-    if (request.resourceType() !== 'script' && /\/practice_(axe|hammer|scythe|sword)\.glb(?:\?|$)/.test(request.url()))
-      requests.push(request.url())
+    const path = new URL(request.url()).pathname
+    if (request.resourceType() !== 'script' && /^\/[^/]+\.glb$/.test(path)) requests.push(path)
   })
   await page.goto('/')
   await expect(page.locator('main > header')).toBeVisible()
@@ -209,16 +209,26 @@ test('art loads on approach and specifications settle with the selected model', 
   await art.scrollIntoViewIfNeeded()
   const caption = art.locator('.project-description')
   await expect(caption).toHaveAttribute('data-revealed', '', { timeout: 20000 })
-  await expect(caption).toContainText('Triangles: 128')
-  await expect(caption).toContainText('Vertices: 212')
-  await expect(caption).toContainText('1024 × 1024 (3 maps)')
+  expect(requests.sort()).toEqual([
+    '/NESController.glb',
+    '/bedsideTable.glb',
+    '/practice_axe.glb',
+    '/practice_hammer.glb',
+    '/practice_scythe.glb',
+    '/retro-crt-tv.glb',
+    '/retro-dvd-player.glb',
+  ])
+  await expect(art.locator('.carousel-position')).toContainText('Retro NES-style Controller')
+  await expect(caption).toContainText('Triangles: 1,372')
+  await expect(caption).toContainText('Vertices: 1,264')
+  await expect(caption).toContainText('2048 × 2048 (3 maps)')
   await expect(caption).toContainText('UV0 present')
   await expect(caption).not.toContainText('Target:')
   await art.getByRole('button', { name: 'Next project', exact: true }).click()
   await expect(caption).toHaveAttribute('data-revealed', '')
-  await expect(caption).toContainText('Triangles: 508')
-  await expect(caption).toContainText('Vertices: 811')
-  await expect(art.locator('.carousel-position')).toContainText('Fantasy Paladin Hammer')
+  await expect(caption).toContainText('Triangles: 844')
+  await expect(caption).toContainText('Vertices: 814')
+  await expect(art.locator('.carousel-position')).toContainText('Bedside Table')
 })
 
 test('model configs validate optional rotation vectors and specifications', () => {
@@ -268,8 +278,16 @@ test('optional model specifications omit unknown values and match exported GLB g
   expect(
     projectCaption({ id: 'zero', title: 'Zero', modelUrl: '/zero.glb', specifications: { materialCount: 0 } })
   ).toBe('Materials: 0')
-  for (const name of ['axe', 'hammer', 'scythe', 'sword']) {
-    const path = resolve('glb', `practice_${name}`)
+  for (const name of [
+    'NESController',
+    'bedsideTable',
+    'practice_axe',
+    'practice_hammer',
+    'practice_scythe',
+    'retro-crt-tv',
+    'retro-dvd-player',
+  ]) {
+    const path = resolve('glb', name)
     const bytes = readFileSync(`${path}.glb`)
     const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12))) as {
       accessors: { count: number }[]

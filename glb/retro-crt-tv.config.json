@@ -1,0 +1,14 @@
+{
+  "rotation": { "x": 0, "y": -90, "z": 0 },
+  "name": "Sony Trinitron CRT Television",
+  "description": "A low-poly recreation of a Sony Trinitron CRT television, inspired by childhood memories of gaming on a classic television. Its separate casing, base, and screen are textured with worn surfaces and an emissive screen material.",
+  "specifications": {
+    "triangleCount": 800,
+    "vertexCount": 710,
+    "textureResolution": "2048 × 2048 (4 maps)",
+    "materialCount": 1,
+    "uvMapping": "UV0 present",
+    "software": "Blender (inferred), Substance 3D Painter",
+    "materialWorkflow": "PBR metallic-roughness"
+  }
+}
