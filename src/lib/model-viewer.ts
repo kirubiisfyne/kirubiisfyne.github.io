@@ -114,6 +114,7 @@ const KEY_TURN = Math.PI / 36
 // Duration is shortened when the settlement deadline is near.
 const TRANSITION_DURATION_MS = 700
 const SETTLEMENT_DEADLINE_MS = 1500
+const MAX_CONCURRENT_MODEL_LOADS = 2
 // Fade width as a fraction of the full visible canvas; independent of model motion.
 const EDGE_DITHER_FADE_FRACTION = 0.14
 // Side artworks use 75% of the centered artwork's normalized scale.
@@ -389,6 +390,7 @@ function createLoadResources(): LoadResources {
 type LoadContext = {
   requestId: number
   modelId: string
+  modelUrl: string
   authoredRotation: ModelRotation
   abort: AbortController
   manager: LoadingManager
@@ -473,6 +475,8 @@ export function createModelViewer(
   let displayed: LoadContext | null = null
   let candidate: LoadContext | null = null
   const catalog = new Map<string, LoadContext>()
+  const pendingLoads = new Set<LoadContext>()
+  let activeLoads = 0
   type Slot = 'center' | 'left' | 'right'
   const slotTransforms: Record<Slot, { x: number; z: number; scale: number }> = {
     center: { x: 0, z: 0, scale: CENTER_MODEL_SCALE },
@@ -1142,6 +1146,7 @@ export function createModelViewer(
           participants = []
           emit('ready')
           reportStage(displayed, null)
+          pumpModelLoads()
           if (document.activeElement === canvas && !canvas.hasAttribute('data-pointer-focus'))
             acquireController('keyboard')
         } else {
@@ -1205,6 +1210,7 @@ export function createModelViewer(
       restoreInspection(displayed, animationNow)
     if (eligible()) invalidate()
     else cancelFrame()
+    pumpModelLoads()
   }
 
   function rotate(): void {
@@ -1331,6 +1337,7 @@ export function createModelViewer(
     canvas.style.touchAction = previousTouchAction
     clearPointerFocus()
     scene.overrideMaterial = null
+    pendingLoads.clear()
     for (const load of catalog.values()) retire(load)
     candidate = null
     displayed = null
@@ -1357,9 +1364,35 @@ export function createModelViewer(
     stopRenderer('The graphics context was lost. Reload the page to view models again.')
   }
 
-  async function loadModel(load: LoadContext, url: string): Promise<void> {
+  function pumpModelLoads(): void {
+    if (!selection || disposed || released || pendingLoads.size === 0) return
+    const center = catalog.get(selection.request.model.id)
+    if (!center) return
+    const direction = selection.request.direction === 'previous' ? -1 : 1
+    for (const offset of [0, direction, -direction]) {
+      if (activeLoads >= MAX_CONCURRENT_MODEL_LOADS) return
+      const load = loadAt(center, offset)
+      if (load && pendingLoads.has(load)) void loadModel(load)
+    }
+
+    // Start speculation after the visible models finish, one at a time so
+    // a new selection can still start a load while prefetch is in flight.
+    if (activeLoads !== 0 || phase !== 'ready' || !eligible()) return
+    for (let distance = 2; distance <= Math.floor(projects.length / 2); distance++) {
+      for (const offset of [distance * direction, -distance * direction]) {
+        const load = loadAt(center, offset)
+        if (!load || !pendingLoads.has(load)) continue
+        void loadModel(load)
+        return
+      }
+    }
+  }
+
+  async function loadModel(load: LoadContext): Promise<void> {
+    pendingLoads.delete(load)
+    activeLoads++
     try {
-      const response = await fetch(url, { signal: load.abort.signal })
+      const response = await fetch(load.modelUrl, { signal: load.abort.signal })
       if (!alive(load)) return
       if (!response.ok) throw new Error(`The model could not be fetched (HTTP ${response.status}).`)
       const data = await response.arrayBuffer()
@@ -1428,6 +1461,9 @@ export function createModelViewer(
     } catch (error) {
       if (alive(load)) fail(load, error)
       else load.resources.retire()
+    } finally {
+      activeLoads--
+      pumpModelLoads()
     }
   }
 
@@ -1440,6 +1476,7 @@ export function createModelViewer(
     animationTime(performance.now())
     if (eligible()) invalidate()
     else cancelFrame()
+    pumpModelLoads()
   })
   intersection.observe(canvas)
   motionPreference.addEventListener('change', visibility)
@@ -1464,6 +1501,7 @@ export function createModelViewer(
     const load: LoadContext = {
       requestId: 0,
       modelId: project.id,
+      modelUrl: project.modelUrl,
       authoredRotation: project.rotation ?? { x: 0, y: 0, z: 0 },
       abort: new AbortController(),
       manager,
@@ -1495,7 +1533,7 @@ export function createModelViewer(
       return url
     })
     catalog.set(project.id, load)
-    void loadModel(load, project.modelUrl)
+    pendingLoads.add(load)
   }
 
   return {
@@ -1537,6 +1575,7 @@ export function createModelViewer(
         displayed = null
         clearSurface()
         emit('error', load?.error ?? 'The model is not in the catalog.')
+        pumpModelLoads()
         return
       }
       load.requestId = request.requestId
@@ -1547,6 +1586,7 @@ export function createModelViewer(
       load.savedPitch = 0
       applyRotation(load)
       candidate = load
+      pumpModelLoads()
       invalidate()
     },
     setMetadataReady(proof, ready) {

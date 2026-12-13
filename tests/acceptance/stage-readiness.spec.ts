@@ -4,6 +4,47 @@ import { holdModelLoad } from './load-gate';
 type Draw = { phase: string; participants: { modelId: string }[] };
 const fixture = (id: string) => `/tests/support/fixtures/${id}.glb`;
 
+test('loads the center and neighbors in two slots and reprioritizes for navigation', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/tests/support/fixtures/')) requests.push(path);
+  });
+  const [center, next, previous, distant] = await Promise.all(
+    ['a', 'b', 'd', 'c'].map(id => holdModelLoad(page, fixture(id))),
+  );
+  await page.goto('/tests/acceptance/index.html?catalog=four');
+  await Promise.all([center.requested, next.requested]);
+  expect(requests).toEqual([fixture('a'), fixture('b')]);
+
+  center.release();
+  await previous.requested;
+  const position = page.locator('.carousel-position');
+  await expect(position).toContainText('Alpha');
+  expect(requests).toEqual([fixture('a'), fixture('b'), fixture('d')]);
+
+  const back = page.getByRole('button', { name: 'Previous project' });
+  await back.click();
+  await back.click();
+  await expect(page.locator('.viewer-stage')).toHaveAttribute('data-state', 'loading');
+  expect(requests).not.toContain(fixture('c'));
+  previous.release();
+  await distant.requested;
+  distant.release();
+  await expect(position).toContainText('Gamma');
+  next.release();
+
+  const announcements = await page.evaluate(() =>
+    window.__ACCEPTANCE__!.observedMutations.filter(m => m.type === 'position').map(m => m.value),
+  );
+  expect(announcements).toEqual([
+    '1 of 4: Fixture Model Alpha',
+    '4 of 4: Fixture Model Delta',
+    '3 of 4: Fixture Model Gamma',
+  ]);
+  expect(requests).toEqual([fixture('a'), fixture('b'), fixture('d'), fixture('c')]);
+});
+
 test('held adjacent load does not block center and joins without announcement', async ({ page }) => {
   const gate = await holdModelLoad(page, fixture('b'));
   await page.goto('/tests/acceptance/index.html?catalog=four');
